@@ -1,0 +1,202 @@
+openapi: 3.1.0
+info:
+  title: Securityy API
+  version: 1.0.0
+  description: API Laravel com autenticacao, verificacao de email, reset de password, MFA, dashboards protegidos, auditoria, isolamento por tenant e autenticacao baseada em tokens.
+servers:
+  - url: http://localhost:8000/api
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        has_verified_email:
+          type: boolean
+        tenant_id:
+          type: integer
+          nullable: true
+    AuthResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+        access_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        refresh_token:
+          type: string
+        refresh_token_expires_in:
+          type: integer
+        abilities:
+          type: array
+          items:
+            type: string
+    DashboardUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        mfa_enabled:
+          type: boolean
+        has_verified_email:
+          type: boolean
+    DashboardSecurityEvent:
+      type: object
+      properties:
+        event:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+          nullable: true
+    UserDashboard:
+      type: object
+      properties:
+        message:
+          type: string
+        dashboard:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/DashboardUser'
+            tenant:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  nullable: true
+            security:
+              type: object
+              properties:
+                active_access_tokens:
+                  type: integer
+                active_refresh_tokens:
+                  type: integer
+                recent_auth_events:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DashboardSecurityEvent'
+    AdminDashboard:
+      type: object
+      properties:
+        message:
+          type: string
+        dashboard:
+          type: object
+          properties:
+            tenant:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  nullable: true
+                users_count:
+                  type: integer
+                admins_count:
+                  type: integer
+            security:
+              type: object
+              properties:
+                audit_events_count:
+                  type: integer
+                recent_audit_events:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DashboardSecurityEvent'
+paths:
+  /register:
+    post:
+      summary: Register a new user account
+  /login:
+    post:
+      summary: Authenticate a user or start MFA challenge
+  /mfa/verify:
+    post:
+      summary: Verify MFA code and issue tokens
+  /refresh:
+    post:
+      summary: Refresh access and refresh tokens
+  /logout:
+    post:
+      summary: Logout current device or all devices
+      security:
+        - bearerAuth: []
+  /me:
+    get:
+      summary: Obter o perfil do utilizador autenticado
+      security:
+        - bearerAuth: []
+  /dashboard:
+    get:
+      summary: Obter dashboard seguro do utilizador autenticado
+      description: Exige autenticacao Sanctum e a ability `dashboard:read`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dashboard do utilizador devolvido com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDashboard'
+        '401':
+          description: Nao autenticado
+        '403':
+          description: Token sem a ability necessaria
+  /admin/dashboard:
+    get:
+      summary: Obter dashboard administrativo com escopo por tenant
+      description: Exige autenticacao Sanctum, a ability `admin:dashboard:read` e role `admin`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Dashboard administrativo devolvido com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDashboard'
+        '401':
+          description: Nao autenticado
+        '403':
+          description: Sem permissao suficiente
+  /forgot-password:
+    post:
+      summary: Send password reset email
+  /reset-password:
+    post:
+      summary: Reset password using token from email
+  /admin/users:
+    get:
+      summary: List users in the current tenant
+      security:
+        - bearerAuth: []
+  /admin/audit-logs:
+    get:
+      summary: List auth audit logs for the current tenant
+      security:
+        - bearerAuth: []
